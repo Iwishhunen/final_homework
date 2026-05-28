@@ -1,0 +1,79 @@
+# ========================================
+# 操作系统生成文件
+# ========================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# ========================================
+# IDE 与编辑器配置
+# ========================================
+.idea/
+.vscode/
+*.swp
+*.swo
+*.sublime-workspace
+*.sublime-project
+
+# ========================================
+# Go 语言后端 (web-gin-service & logic-grpc-service)
+# ========================================
+# 编译后的二进制文件
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.app
+
+# Go 工作区与依赖缓存
+vendor/
+go.work
+go.work.sum
+
+# 测试与覆盖率报告
+coverage.out
+coverage.txt
+
+# ========================================
+# 前端 (hr-frontend & user-frontend)
+# ========================================
+# 依赖包目录
+node_modules/
+jspm_packages/
+
+# 打包构建产物
+dist/
+build/
+out/
+
+# 本地环境变量 (禁止提交，防止泄露前端 API 密钥)
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# npm/yarn/pnpm 错误日志
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ========================================
+# 业务敏感配置与数据 (严格禁止提交)
+# ========================================
+# 存放 OSS 密钥、MySQL 密码、JWT 密钥的后端配置文件
+config.yaml
+config.json
+config.local.yaml
+
+# 如果本地有 SQLite 数据库文件或测试留存的文件，一并忽略
+*.db
+*.sqlite
+*.sqlite3

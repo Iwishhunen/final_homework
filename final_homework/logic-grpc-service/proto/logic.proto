@@ -1,0 +1,464 @@
+syntax = "proto3";
+
+package recruitment;
+
+// 指定 Go 语言的 package 路径
+option go_package = "./pb";
+
+// ---------------------------------------------------------
+// 1. 核心服务定义
+// ---------------------------------------------------------
+service LogicService {
+  // 账号模块
+  rpc Register (RegisterRequest) returns (RegisterResponse);
+  rpc Login (LoginRequest) returns (LoginResponse);
+
+  // 岗位管理模块 (HR 权限)
+  rpc CreatePosition (CreatePositionRequest) returns (CreatePositionResponse);
+  rpc UpdatePosition (UpdatePositionRequest) returns (UpdatePositionResponse);
+  rpc ClosePosition (ClosePositionRequest) returns (ClosePositionResponse);
+  
+  // 岗位浏览模块 (公共/游客权限)
+  rpc ListPositions (ListPositionsRequest) returns (ListPositionsResponse);
+
+  // 候选人档案与简历模块 (候选人权限)
+  rpc UpdateProfile (UpdateProfileRequest) returns (UpdateProfileResponse);
+  rpc GetProfile (GetProfileRequest) returns (GetProfileResponse);
+  rpc GetUploadSignature (GetUploadSignatureRequest) returns (GetUploadSignatureResponse);
+  rpc SaveResumeRecord (SaveResumeRecordRequest) returns (SaveResumeRecordResponse);
+
+  // 投递模块
+  rpc DeliverPosition (DeliverPositionRequest) returns (DeliverPositionResponse);
+  rpc ListDeliveries (ListDeliveriesRequest) returns (ListDeliveriesResponse); // HR 查看投递台账
+  rpc GetResumeDownloadUrl (GetResumeDownloadUrlRequest) returns (GetResumeDownloadUrlResponse); // HR 下载简历
+
+  // 新增发布岗位接口
+  rpc PublishJob(PublishJobRequest) returns (PublishJobResponse);
+  rpc GetJobList(GetJobListRequest) returns (GetJobListResponse);
+  rpc UpdateJob(UpdateJobRequest) returns (UpdateJobResponse);
+  rpc OfflineJob(OfflineJobRequest) returns (OfflineJobResponse);
+  rpc ApplyJob(ApplyJobRequest) returns (ApplyJobResponse);
+  rpc GetApplicationList(GetApplicationListRequest) returns (GetApplicationListResponse);
+  rpc ProcessApplication(ProcessApplicationRequest) returns (ProcessApplicationResponse);
+  rpc UpsertCandidateProfile(UpsertCandidateProfileRequest) returns (UpsertCandidateProfileResponse);
+  rpc GetCandidateProfile(GetCandidateProfileRequest) returns (GetCandidateProfileResponse);
+  rpc GetOSSUploadUrl(GetOSSUploadUrlRequest) returns (GetOSSUploadUrlResponse);
+  rpc AskAIHelper(AIChatRequest) returns (AIChatResponse);
+  rpc GetAIChatHistory(GetChatHistoryRequest) returns (GetChatHistoryResponse);
+  rpc ParseResume(ParseResumeRequest) returns (ParseResumeResponse);
+  rpc GetMyApplications(GetMyApplicationsRequest) returns (GetMyApplicationsResponse);
+
+  // 账号注销与投递取消
+  rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
+  rpc CancelApplication(CancelApplicationRequest) returns (CancelApplicationResponse);
+
+  // 修改账号信息
+  rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse);
+}
+
+// ---------------------------------------------------------
+// 2. 数据结构定义 (Messages)
+// ---------------------------------------------------------
+
+// --- 通用基础结构 ---
+message Pagination {
+  int32 page = 1;
+  int32 page_size = 2;
+  int64 total = 3;
+}
+
+// --- 账号模块 ---
+message RegisterRequest {
+  string phone = 1;
+  string password = 2;
+  string role = 3; // "hr" 或 "candidate"
+  string username = 4; // 用户名/昵称
+}
+message RegisterResponse {
+  int64 user_id = 1;
+}
+
+message LoginRequest {
+  string phone = 1;
+  string password = 2;
+  string role = 3;
+}
+message LoginResponse {
+  int64 user_id = 1;
+  string role = 2;
+  string username = 3;
+  // JWT 令牌交由 Web Gin 层签发，Logic 服务仅负责校验密码并返回用户标识
+}
+
+// --- 岗位模块 ---
+message PositionInfo {
+  int64 id = 1;
+  int64 hr_id = 2;
+  string name = 3;
+  string description = 4;
+  string requirement = 5;
+  int32 status = 6; // 1: 上架, 0: 下架
+  string created_at = 7;
+}
+
+message CreatePositionRequest {
+  int64 hr_id = 1; // 由 Gin 解析 JWT 后传入
+  string name = 2;
+  string description = 3;
+  string requirement = 4;
+}
+message CreatePositionResponse {
+  int64 position_id = 1;
+}
+
+message UpdatePositionRequest {
+  int64 hr_id = 1;
+  int64 position_id = 2;
+  string name = 3;
+  string description = 4;
+  string requirement = 5;
+}
+message UpdatePositionResponse {
+  bool success = 1;
+}
+
+message ClosePositionRequest {
+  int64 hr_id = 1;
+  int64 position_id = 2;
+}
+message ClosePositionResponse {
+  bool success = 1;
+}
+
+message ListPositionsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  int64 hr_id = 3; // 若为 0，则查全局公开岗位；若不为 0，查特定 HR 发布的岗位
+  int32 status_filter = 4; // -1: 全部, 1: 仅上架
+}
+message ListPositionsResponse {
+  repeated PositionInfo positions = 1;
+  Pagination pagination = 2;
+}
+
+// --- 档案与简历模块 ---
+message CandidateProfileInfo {
+  string name = 1;
+  string phone = 2;
+  string education = 3;
+  string school = 4;
+  string experience = 5;
+  string skills = 6;
+}
+
+message UpdateProfileRequest {
+  int64 user_id = 1;
+  CandidateProfileInfo profile = 2;
+}
+message UpdateProfileResponse {
+  bool success = 1;
+}
+
+message GetProfileRequest {
+  int64 user_id = 1;
+}
+message GetProfileResponse {
+  CandidateProfileInfo profile = 1;
+}
+
+message GetUploadSignatureRequest {
+  int64 user_id = 1;
+  string file_format = 2; // pdf, doc, docx
+}
+message GetUploadSignatureResponse {
+  string upload_url = 1;
+  string oss_path = 2;
+}
+
+message SaveResumeRecordRequest {
+  int64 user_id = 1;
+  string oss_path = 2;
+  string file_format = 3;
+  int64 file_size = 4;
+}
+message SaveResumeRecordResponse {
+  bool success = 1;
+}
+
+// --- 投递流转模块 ---
+message DeliverPositionRequest {
+  int64 candidate_id = 1;
+  int64 position_id = 2;
+}
+message DeliverPositionResponse {
+  bool success = 1; // 业务错误（如重复投递、资料不全）通过 gRPC 状态码抛出
+}
+
+message DeliveryRecord {
+  int64 delivery_id = 1;
+  int64 candidate_id = 2;
+  string candidate_name = 3;
+  string education = 4;
+  string delivered_at = 5;
+}
+
+message ListDeliveriesRequest {
+  int64 hr_id = 1;
+  int64 position_id = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+message ListDeliveriesResponse {
+  repeated DeliveryRecord deliveries = 1;
+  Pagination pagination = 2;
+}
+
+message GetResumeDownloadUrlRequest {
+  int64 hr_id = 1;
+  string file_key = 2; // COS 上的文件路径
+}
+message GetResumeDownloadUrlResponse {
+  string download_url = 1; // 5分钟有效期的 OSS 签名链接
+}
+
+// 1. 新增请求体结构
+message PublishJobRequest {
+    int64 hr_id = 1;
+    string title = 2;
+    string description = 3;
+    string salary = 4;
+    string location = 5;
+    string company = 6; // 公司名称
+    string requirements = 7; // 岗位要求
+}
+
+// 2. 新增响应体结构
+message PublishJobResponse {
+    int64 job_id = 1;
+}
+// 1. 新增请求体 (支持分页和 HR ID 过滤)
+message GetJobListRequest {
+    int64 hr_id = 1;      // 如果传入此项，则只查询该 HR 发布的岗位
+    int32 page = 2;       // 第几页，默认 1
+    int32 page_size = 3;  // 每页条数，默认 10
+    bool only_active = 4; // 如果是 true，则只查询 status=1 的岗位
+}
+
+// 2. 新增单个岗位的信息结构
+message JobItem {
+    int64 id = 1;
+    int64 hr_id = 2;
+    string title = 3;
+    string salary = 4;
+    string location = 5;
+    int32 status = 6;
+    string created_at = 7;
+    string company = 8; // 公司名称
+    string description = 9; // 岗位描述
+    string requirements = 10; // 岗位要求
+}
+
+// 3. 新增响应体
+message GetJobListResponse {
+    int64 total = 1;              // 总条数
+    repeated JobItem jobs = 2;    // 岗位列表数据
+}
+// 1. 修改岗位
+message UpdateJobRequest {
+    int64 job_id = 1;
+    int64 hr_id = 2; // 关键：带着 HR ID 过去做防越权校验
+    string title = 3;
+    string description = 4;
+    string salary = 5;
+    string location = 6;
+    string company = 7; // 公司名称
+    string requirements = 8; // 岗位要求
+}
+message UpdateJobResponse {} // 修改成功通常不需要返回特别的数据
+
+// 2. 下线(软删除)岗位
+message OfflineJobRequest {
+    int64 job_id = 1;
+    int64 hr_id = 2; // 关键：防越权校验
+}
+message OfflineJobResponse {}
+// 1. 新增投递简历的请求体
+message ApplyJobRequest {
+    int64 job_id = 1;
+    int64 candidate_id = 2; // 稍后在网关层通过 JWT Token 提取
+    string resume = 3;
+}
+
+// 2. 新增投递简历的响应体
+message ApplyJobResponse {
+    int64 application_id = 1;
+}
+// ==================== 简历审批相关 ====================
+
+// 1. 获取收到的简历列表
+message GetApplicationListRequest {
+    int64 hr_id = 1;      // 关键：防越权，只能看自己发的岗位收到的简历
+    int64 job_id = 2;     // 可选：如果传了，就只看某个具体岗位的简历
+    int32 page = 3;
+    int32 page_size = 4;
+}
+
+message ApplicationItem {
+    int64 id = 1;
+    int64 job_id = 2;
+    int64 candidate_id = 3;
+    string resume = 4;
+    int32 status = 5;     // 1:待处理, 2:已通过, 3:已拒绝
+    string created_at = 6;
+    // 候选人档案
+    string candidate_name = 7;
+    string candidate_phone = 8;
+    string candidate_education = 9;
+    string candidate_school = 10;
+    string candidate_experience = 11;
+    string candidate_skills = 12;
+}
+
+message GetApplicationListResponse {
+    int64 total = 1;
+    repeated ApplicationItem list = 2;
+}
+
+// 2. HR 审批简历 (通过/拒绝)
+message ProcessApplicationRequest {
+    int64 hr_id = 1;          // 防越权
+    int64 application_id = 2; // 投递记录的ID
+    int32 status = 3;         // 目标状态 (2 或 3)
+}
+
+message ProcessApplicationResponse {}
+// ==================== 候选人档案相关 ====================
+
+// 1. 创建或更新档案请求
+message UpsertCandidateProfileRequest {
+    int64 user_id = 1;      // 从网关 JWT 中解析出的候选人 UserID
+    string full_name = 2;   // 姓名
+    string phone = 3;       // 联系电话
+    string education = 4;   // 最高学历
+    string school = 5;      // 毕业院校
+    string experience = 6;  // 工作/项目经历
+    string skills = 7;      // 核心技能标签
+}
+message UpsertCandidateProfileResponse {}
+
+// 2. 获取档案请求
+message GetCandidateProfileRequest {
+    int64 user_id = 1;
+}
+message GetCandidateProfileResponse {
+    int64 id = 1;
+    int64 user_id = 2;
+    string full_name = 3;
+    string phone = 4;
+    string education = 5;
+    string school = 6;
+    string experience = 7;
+    string skills = 8;
+    string resume_url = 9;  // 预留的 OSS 简历文件路径
+}
+// ==================== OSS 文件存储相关 ====================
+
+// 获取 OSS 直传临时签名 URL 的请求
+message GetOSSUploadUrlRequest {
+    int64 user_id = 1;      // 用于防越权，并作为简历文件名的前缀
+    string file_ext = 2;    // 文件后缀 (用于后端严格校验 .pdf, .doc, .docx)
+}
+
+message GetOSSUploadUrlResponse {
+    string upload_url = 1;  // 给前端直接 PUT 上传文件用的签名 URL (几分钟后自动失效)
+    string file_key = 2;    // 以后存入数据库的唯一对象键 (Object Key)
+}
+// ==================== Eino AI 助手相关 ====================
+
+// 1. 发起 AI 提问请求
+message AIChatRequest {
+    int64 hr_id = 1;        // 用于绑定对话记录
+    string query = 2;       // HR 输入的自然语言提问
+}
+
+message AIChatResponse {
+    string answer = 1;      // Eino 框架返回的自然语言回答
+}
+
+// 2. 获取当前 HR 的所有历史对话
+message GetChatHistoryRequest {
+    int64 hr_id = 1;
+}
+
+message ChatHistoryItem {
+    string query = 1;
+    string answer = 2;
+    string created_at = 3;
+}
+
+message GetChatHistoryResponse {
+    repeated ChatHistoryItem list = 1;
+}
+
+message ParseResumeRequest {
+    int64 user_id = 1;
+    string file_content = 2; // 文件内容的 base64 编码
+    string file_name = 3;    // 文件名，用于判断格式 (如 resume.pdf)
+}
+
+message ParseResumeResponse {
+    string full_name = 1;
+    string phone = 2;
+    string education = 3;
+    string school = 4;
+    string experience = 5;
+    string skills = 6;
+}
+
+message GetMyApplicationsRequest {
+    int64 candidate_id = 1;
+}
+
+message MyApplicationItem {
+    int64 id = 1;
+    int64 job_id = 2;
+    string job_title = 3;
+    string company = 4;
+    string salary = 5;
+    string location = 6;
+    int32 status = 7;       // 1:待处理, 2:已通过, 3:已拒绝
+    string created_at = 8;
+}
+
+message GetMyApplicationsResponse {
+    repeated MyApplicationItem list = 1;
+}
+
+// --- 账号注销 ---
+message DeleteAccountRequest {
+    int64 user_id = 1;
+}
+message DeleteAccountResponse {
+    bool success = 1;
+}
+
+// --- 取消投递 ---
+message CancelApplicationRequest {
+    int64 candidate_id = 1;
+    int64 application_id = 2;
+}
+message CancelApplicationResponse {
+    bool success = 1;
+}
+
+// --- 修改账号信息 ---
+message UpdateAccountRequest {
+    int64 user_id = 1;
+    string username = 2;
+    string phone = 3;
+    string password = 4; // 新密码，为空表示不修改
+    string old_password = 5; // 旧密码，修改密码时必填
+}
+message UpdateAccountResponse {
+    bool success = 1;
+}

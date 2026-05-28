@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: recruitment_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_DATABASE: recruitment_db
+    # ports:  # 不暴露宿主机端口，仅容器网络内部访问
+    #   - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - recruitment_net
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
+
+  logic-grpc-service:
+    build:
+      context: .
+      dockerfile: ./logic-grpc-service/Dockerfile
+    container_name: logic_grpc_service
+    depends_on:
+      - mysql
+    networks:
+      - recruitment_net
+    # 确保 config.yaml 中 mysql 的 dsn 连接地址为 "root:123456@tcp(mysql:3306)/recruitment_db"
+
+  web-gin-service:
+    build:
+      context: ./web-gin-service
+    container_name: web_gin_service
+    depends_on:
+      - logic-grpc-service
+    networks:
+      - recruitment_net
+    # 确保网关连接 gRPC 客户端的地址改为 "logic-grpc-service:9090"
+
+  nginx:
+    image: nginx:alpine
+    container_name: recruitment_nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf
+      - ./hr-frontend/dist:/usr/share/nginx/html/hr
+      - ./user-frontend/dist:/usr/share/nginx/html/user
+    depends_on:
+      - web-gin-service
+    networks:
+      - recruitment_net
+
+networks:
+  recruitment_net:
+    driver: bridge
+
+volumes:
+  mysql_data:
